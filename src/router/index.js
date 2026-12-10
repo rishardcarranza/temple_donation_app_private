@@ -72,17 +72,19 @@ router.beforeEach(async (to, from) => {
     }
   } else if (to.meta.requiresAuth && !auth.token) {
     if (auth.refreshToken && !auth.isRefreshing) {
-      const ok = await auth.refresh()
-      if (ok) {
-        await auth.fetchUser()
-        return true
-      }
+      // refresh() ya hace fetchUser()
+      await auth.refresh()
     }
     if (!auth.token) {
       return '/login'
     }
   }
-  
+
+  // Al recargar con token en storage, user aún no está cargado
+  if (to.meta.requiresAuth && auth.token && !auth.user) {
+    await auth.fetchUser()
+  }
+
   if (to.meta.requiresAdmin && auth.user?.role !== 'admin') {
     return '/dashboard'
   }

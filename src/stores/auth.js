@@ -58,19 +58,15 @@ export const useAuthStore = defineStore('auth', {
         await this.fetchUser()
         return true
       } catch (e) {
-        this.logout()
+        // Token ya inválido: limpiar solo local, sin llamar a /auth/logout
+        this.clearSession()
         return false
       } finally {
         this.isRefreshing = false
       }
     },
 
-    async logout() {
-      try {
-        await api.auth.logout()
-      } catch (e) {
-        console.error('Logout API error:', e)
-      }
+    clearSession() {
       this.token = null
       this.user = null
       this.refreshToken = null
@@ -78,6 +74,17 @@ export const useAuthStore = defineStore('auth', {
       sessionStorage.removeItem('access_token')
       localStorage.removeItem('access_token')
       localStorage.removeItem('refresh_token')
+    },
+
+    async logout() {
+      const token = this.token
+      // Limpiar primero para que el logout sea inmediato aunque falle la red
+      this.clearSession()
+      if (token) {
+        api.auth.logout(token).catch((e) => {
+          console.error('Logout API error:', e)
+        })
+      }
     }
   }
 })

@@ -8,13 +8,25 @@ const api = axios.create({
 let isRefreshing = false
 let refreshSubscribers = []
 
+const AUTH_ENDPOINTS = ['/auth/login', '/auth/refresh', '/auth/logout']
+
+function isAuthEndpoint(url = '') {
+  return AUTH_ENDPOINTS.some((path) => url.endsWith(path))
+}
+
 function onRefreshed(token) {
-  refreshSubscribers.forEach((cb) => cb(token))
+  refreshSubscribers.forEach(({ resolve }) => resolve(token))
   refreshSubscribers = []
 }
 
-function subscribeTokenRefresh(cb) {
-  refreshSubscribers.push(cb)
+function onRefreshFailed(error) {
+  refreshSubscribers.forEach(({ reject }) => reject(error))
+  refreshSubscribers = []
+}
+
+function retryWithToken(request, token) {
+  request.headers.Authorization = `Bearer ${token}`
+  return api.request(request)
 }
 
 api.interceptors.request.use(
@@ -32,40 +44,46 @@ api.interceptors.response.use(
   (response) => response,
   async (error) => {
     const originalRequest = error.config
-    
+
+    // Endpoints de auth nunca disparan refresh ni se encolan (evita deadlock)
+    if (!originalRequest || isAuthEndpoint(originalRequest.url)) {
+      return Promise.reject(error)
+    }
+
     if (error.response?.status === 401 && !originalRequest._retry) {
       originalRequest._retry = true
-      
+
       if (isRefreshing) {
-        return new Promise((resolve) => {
-          subscribeTokenRefresh((token) => {
-            originalRequest.headers.Authorization = `Bearer ${token}`
-            resolve(api.request(originalRequest))
-          })
-        })
+        return new Promise((resolve, reject) => {
+          refreshSubscribers.push({ resolve, reject })
+        }).then((token) => retryWithToken(originalRequest, token))
       }
-      
+
       isRefreshing = true
       const auth = useAuthStore()
-      
+      const usedToken = originalRequest.headers?.Authorization?.replace('Bearer ', '')
+
       try {
         const refreshed = await auth.refresh()
-        isRefreshing = false
-        
-        if (refreshed) {
+        // refresh() devuelve false si el guard del router ya refrescó: usar el token nuevo
+        if (refreshed || (auth.token && auth.token !== usedToken)) {
           onRefreshed(auth.token)
-          originalRequest.headers.Authorization = `Bearer ${auth.token}`
-          return api.request(originalRequest)
+          return retryWithToken(originalRequest, auth.token)
         }
+        onRefreshFailed(error)
       } catch (e) {
+        onRefreshFailed(e)
+      } finally {
         isRefreshing = false
       }
-      
-      if (!auth.token) {
+
+      // refresh falló (logout() limpia sesión de forma async): ir a login,
+      // salvo que el guard del router siga refrescando en paralelo
+      if (!auth.isRefreshing) {
         window.location.hash = '#/login'
       }
     }
-    
+
     return Promise.reject(error)
   }
 )
@@ -74,7 +92,9 @@ export default {
   auth: {
     login: (username, password) => api.post('/auth/login', { username, password }),
     refresh: (refreshToken) => api.post('/auth/refresh', { refresh_token: refreshToken }),
-    logout: () => api.post('/auth/logout')
+    logout: (token) => api.post('/auth/logout', null, {
+      headers: { Authorization: `Bearer ${token}` }
+    })
   },
   public: {
     getInfo: () => api.get('/public/info')
