@@ -1,0 +1,1 @@
+import{m as n}from"./index-DqekxVQ2.js";const s="1.1.0";async function t(){var r;try{return((r=(await n.public.getVersion()).data)==null?void 0:r.version)||null}catch(e){return console.error("Error fetching API version:",e),null}}export{s as a,t as f};
