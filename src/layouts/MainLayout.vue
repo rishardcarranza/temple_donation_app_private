@@ -18,6 +18,11 @@
             <v-list-item-title>{{ userDisplay }}</v-list-item-title>
           </v-list-item>
           <v-divider />
+          <v-list-item density="compact" class="version-info">
+            <div class="text-caption text-medium-emphasis">App {{ appVersionText }}</div>
+            <div class="text-caption text-medium-emphasis">API {{ apiVersionText }}</div>
+          </v-list-item>
+          <v-divider />
           <v-list-item @click="handleLogout" class="text-error">
             <template v-slot:prepend>
               <v-icon size="small">mdi-logout</v-icon>
@@ -99,6 +104,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import api from '@/api'
+import { appVersion, formatVersion, fetchApiVersion } from '@/utils/version'
 
 const router = useRouter()
 const route = useRoute()
@@ -110,6 +116,8 @@ const activeNav = ref('dashboard')
 const pendingCount = ref(0)
 const wardName = ref('')
 const title = import.meta.env.VITE_APP_TITLE || 'Admin Templo'
+const appVersionText = formatVersion(appVersion)
+const apiVersionText = ref('...')
 
 const userDisplay = computed(() => {
   if (auth.user?.full_name) {
@@ -164,9 +172,15 @@ async function handleLogout() {
   router.push('/login')
 }
 
+async function loadApiVersion() {
+  const data = await fetchApiVersion()
+  apiVersionText.value = data ? formatVersion(data) : 'no disponible'
+}
+
 onMounted(() => {
   loadWardInfo()
   loadPendingCount()
+  loadApiVersion()
   if (!auth.user) {
     auth.fetchUser()
   }

@@ -97,7 +97,8 @@ export default {
     })
   },
   public: {
-    getInfo: () => api.get('/public/info')
+    getInfo: () => api.get('/public/info'),
+    getVersion: () => api.get('/version')
   },
   users: {
     getMe: () => api.get('/users/me'),

@@ -55,6 +55,9 @@
               </v-form>
             </v-card-text>
           </v-card>
+          <div class="text-caption text-medium-emphasis text-center mt-4">
+            v{{ appVersionText }}
+          </div>
         </v-col>
       </v-row>
     </v-container>
@@ -66,6 +69,9 @@ import { ref, computed, nextTick } from 'vue'
 import { useRouter } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
+import { appVersion, formatVersion } from '@/utils/version'
+
+const appVersionText = formatVersion(appVersion)
 
 const router = useRouter()
 const auth = useAuthStore()
