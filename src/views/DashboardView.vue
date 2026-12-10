@@ -203,8 +203,9 @@ const progressColor = computed(() => {
 })
 
 function getMemberName(donation) {
-  const member = members.value.find(m => m.id === donation.member_id)
-  return member?.name || 'Miembro'
+  return donation?.member_name
+    || members.value.find(m => m.id === donation?.member_id)?.name
+    || 'Miembro'
 }
 
 function getInitials(donation) {

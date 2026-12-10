@@ -94,7 +94,7 @@
               </v-chip>
             </template>
             <template v-slot:item.member="{ item }">
-              {{ getMemberName(item.member_id) }}
+              {{ getMemberName(item) }}
             </template>
             <template v-slot:item.created_at="{ item }">
               <span class="text-no-wrap">{{ formatDate(item.created_at) }}</span>
@@ -190,9 +190,10 @@ function getStatusLabel(status) {
   return 'Pendiente'
 }
 
-function getMemberName(memberId) {
-  const member = members.value.find(m => m.id === memberId)
-  return member?.name || 'Miembro'
+function getMemberName(donation) {
+  return donation?.member_name
+    || members.value.find(m => m.id === donation?.member_id)?.name
+    || 'Miembro'
 }
 
 async function onPeriodChange() {
@@ -277,7 +278,7 @@ async function loadMembers() {
 function exportToCsv() {
   const headers = ['Miembro', 'Período', 'Monto', 'Estado', 'Fecha (Registro)']
   const rows = reportItems.value.map(item => [
-    getMemberName(item.member_id),
+    getMemberName(item),
     formatMonth(item.month),
     item.amount,
     getStatusLabel(item.status),

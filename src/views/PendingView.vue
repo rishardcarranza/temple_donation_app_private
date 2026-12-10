@@ -38,7 +38,7 @@
               <v-icon color="white">mdi-clock</v-icon>
             </v-avatar>
             <div class="flex-grow-1">
-              <div class="text-h6 font-weight-medium">{{ getMemberName(d.member_id) }}</div>
+              <div class="text-h6 font-weight-medium">{{ getMemberName(d) }}</div>
               <div class="text-caption text-muted">Periodo: {{ formatMonth(d.month) }}</div>
               <div class="text-caption text-muted">Ingresado por: {{ getRegisteredBy(d) }}</div>
               <div class="text-caption text-muted">Fecha: {{ formatDate(d.created_at) }}</div>
@@ -69,7 +69,7 @@
         </v-card-title>
         <v-card-text class="pa-4 pt-0">
           <div class="mb-3">
-            <strong>{{ getMemberName(rejectingDonation?.member_id) }}</strong> - ${{ rejectingDonation?.amount }}
+            <strong>{{ getMemberName(rejectingDonation) }}</strong> - ${{ rejectingDonation?.amount }}
           </div>
           <v-textarea
             v-model="rejectReason"
@@ -122,9 +122,10 @@ function formatDate(dateStr) {
   return `${day}/${month}/${year} ${hours}:${minutes}`
 }
 
-function getMemberName(memberId) {
-  const member = members.value.find(m => m.id === memberId)
-  return member?.name || 'Miembro'
+function getMemberName(donation) {
+  return donation?.member_name
+    || members.value.find(m => m.id === donation?.member_id)?.name
+    || 'Miembro'
 }
 
 function getRegisteredBy(donation) {

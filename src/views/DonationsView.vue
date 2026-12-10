@@ -88,7 +88,7 @@
                <v-icon color="white">{{ getStatusIcon(d.status) }}</v-icon>
              </v-avatar>
              <div class="flex-grow-1">
-               <div class="text-h6 font-weight-medium">{{ getMemberName(d.member_id) }}</div>
+               <div class="text-h6 font-weight-medium">{{ getMemberName(d) }}</div>
                <div class="text-caption text-muted">{{ formatMonth(d.month) }}</div>
                <div class="text-caption text-muted">
                  Ingresado por: {{ getRegisteredBy(d) }}
@@ -188,14 +188,19 @@
                  <v-autocomplete
                    v-model="formData.member_id"
                    label="Miembro"
-                   :items="members"
-                   :item-title="m => m.name"
-                   :item-value="m => m.id"
+                   :items="memberOptions"
+                   item-title="name"
+                   item-value="id"
+                   no-filter
+                   :loading="searchingMembers"
+                   :no-data-text="memberNoDataText"
+                   placeholder="Escribe al menos 3 letras"
                    :rules="[v => !!v || showNewMember || 'El miembro es requerido']"
                    clearable
                    class="mb-2"
                    @click:append-inner="toggleNewMember"
                    @update:model-value="onMemberChange"
+                   @update:search="onMemberSearch"
                  >
                    <template v-slot:append-inner>
                      <v-btn variant="text" size="small" @click.stop="toggleNewMember">
@@ -241,7 +246,7 @@ Guardar
           </v-card-title>
           <v-card-text class="pa-4 pt-0">
             <div class="mb-3">
-              <strong>{{ getMemberName(selectedDonation?.member_id) }}</strong> - ${{ selectedDonation?.amount }}
+              <strong>{{ getMemberName(selectedDonation) }}</strong> - ${{ selectedDonation?.amount }}
             </div>
             <v-textarea
               v-model="rejectMotivo"
@@ -285,6 +290,20 @@ const newMemberInput = ref(null)
 const currentPeriod = ref('')
 const currentPeriodDisplay = ref('')
 
+// Búsqueda de miembros en servidor (autocomplete del modal)
+const MEMBER_SEARCH_MIN_CHARS = 3
+const MEMBER_SEARCH_LIMIT = 50
+const memberOptions = ref([])
+const searchingMembers = ref(false)
+const memberSearchTerm = ref('')
+let memberSearchTimer = null
+
+const memberNoDataText = computed(() => {
+  if (memberSearchTerm.value.length < MEMBER_SEARCH_MIN_CHARS) return 'Escribe al menos 3 letras'
+  if (searchingMembers.value) return 'Buscando...'
+  return 'Sin resultados'
+})
+
 const page = ref(1)
 const size = 10
 const hasMore = ref(true)
@@ -319,9 +338,10 @@ const updating = ref(false)
 const selectedDonation = ref(null)
 const rejectMotivo = ref('')
 
-function getMemberName(memberId) {
-  const member = members.value.find(m => m.id === memberId)
-  return member?.name || 'Miembro'
+function getMemberName(donation) {
+  return donation?.member_name
+    || members.value.find(m => m.id === donation?.member_id)?.name
+    || 'Miembro'
 }
 
 function getRegisteredBy(donation) {
@@ -422,9 +442,46 @@ async function loadUsers() {
 
 
 
+// Conserva el miembro seleccionado en las opciones para no perder su label
+function withSelectedMember(list) {
+  const selected = memberOptions.value.find(m => m.id === formData.value.member_id)
+  if (selected && !list.some(m => m.id === selected.id)) return [selected, ...list]
+  return list
+}
+
+function onMemberSearch(term) {
+  clearTimeout(memberSearchTimer)
+  const query = (term || '').trim()
+  memberSearchTerm.value = query
+
+  if (query.length < MEMBER_SEARCH_MIN_CHARS) {
+    searchingMembers.value = false
+    memberOptions.value = withSelectedMember([])
+    return
+  }
+
+  searchingMembers.value = true
+  memberSearchTimer = setTimeout(async () => {
+    try {
+      const response = await api.members.getAll({ name: query, skip: 0, limit: MEMBER_SEARCH_LIMIT })
+      if (query !== memberSearchTerm.value) return // respuesta vieja
+      const data = response.data
+      memberOptions.value = withSelectedMember(data.items || data || [])
+    } catch (e) {
+      console.error('Error searching members:', e)
+    } finally {
+      if (query === memberSearchTerm.value) searchingMembers.value = false
+    }
+  }, 300)
+}
+
 function openModal() {
    showNewMember.value = false
    newMemberName.value = ''
+   clearTimeout(memberSearchTimer)
+   memberOptions.value = []
+   memberSearchTerm.value = ''
+   searchingMembers.value = false
    formData.value = { 
      member_id: null, 
      amount: null, 
@@ -558,9 +615,8 @@ async function save() {
        notifications.success('Aportación registrada')
      }
      closeModal()
+     // loadDonations() ya recarga los miembros
      loadDonations()
-     // Reload members to ensure we have the latest data
-     loadMembers()
    } catch (e) {
      console.error('Error saving donation:', e)
      const message = e.response?.data?.detail || 'Error al registrar aportación'
@@ -603,7 +659,7 @@ onMounted(async () => {
   })
 
 onUnmounted(() => {
-   // No observer to clean up anymore
+   clearTimeout(memberSearchTimer)
  })
 </script>
 
