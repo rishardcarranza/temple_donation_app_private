@@ -18,11 +18,6 @@
             <v-list-item-title>{{ userDisplay }}</v-list-item-title>
           </v-list-item>
           <v-divider />
-          <v-list-item density="compact" class="version-info">
-            <div class="text-caption text-medium-emphasis">App {{ appVersionText }}</div>
-            <div class="text-caption text-medium-emphasis">API {{ apiVersionText }}</div>
-          </v-list-item>
-          <v-divider />
           <v-list-item @click="handleLogout" class="text-error">
             <template v-slot:prepend>
               <v-icon size="small">mdi-logout</v-icon>
@@ -54,6 +49,10 @@
           <v-list-item-title>Configuración</v-list-item-title>
         </v-list-item>
       </v-list>
+      <v-divider class="mx-4" />
+      <div class="text-caption px-4 py-3 version-info">
+        App v{{ appVersion }} · API v{{ apiVersion }}
+      </div>
     </v-navigation-drawer>
 
     <v-main class="bg-surface-alt" :style="{ paddingBottom: '72px' }">
@@ -104,7 +103,7 @@ import { useRouter, useRoute } from 'vue-router'
 import { useAuthStore } from '@/stores/auth'
 import { useNotificationsStore } from '@/stores/notifications'
 import api from '@/api'
-import { appVersion, formatVersion, fetchApiVersion } from '@/utils/version'
+import { appVersion, fetchApiVersion } from '@/utils/version'
 
 const router = useRouter()
 const route = useRoute()
@@ -116,8 +115,7 @@ const activeNav = ref('dashboard')
 const pendingCount = ref(0)
 const wardName = ref('')
 const title = import.meta.env.VITE_APP_TITLE || 'Admin Templo'
-const appVersionText = formatVersion(appVersion)
-const apiVersionText = ref('...')
+const apiVersion = ref('...')
 
 const userDisplay = computed(() => {
   if (auth.user?.full_name) {
@@ -173,8 +171,7 @@ async function handleLogout() {
 }
 
 async function loadApiVersion() {
-  const data = await fetchApiVersion()
-  apiVersionText.value = data ? formatVersion(data) : 'no disponible'
+  apiVersion.value = (await fetchApiVersion()) || '?'
 }
 
 onMounted(() => {
@@ -201,6 +198,10 @@ onMounted(() => {
 
 .v-bottom-navigation {
   border-top: 0.5px solid #E5E7EB !important;
+}
+
+.version-info {
+  opacity: 0.7;
 }
 
 .nav-label {

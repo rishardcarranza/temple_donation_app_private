@@ -2,27 +2,9 @@ import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
 import { VitePWA } from 'vite-plugin-pwa'
 import { fileURLToPath, URL } from 'node:url'
-import { execSync } from 'node:child_process'
 import { readFileSync } from 'node:fs'
 
 const pkg = JSON.parse(readFileSync(new URL('./package.json', import.meta.url), 'utf-8'))
-
-function getGitCommit() {
-  try {
-    const sha = execSync('git rev-parse --short HEAD').toString().trim()
-    // Marca builds hechos con cambios sin commit
-    const dirty = execSync('git status --porcelain').toString().trim() !== ''
-    return dirty ? `${sha}-dirty` : sha
-  } catch {
-    return 'dev'
-  }
-}
-
-function getBuildDate() {
-  const d = new Date()
-  const pad = (n) => String(n).padStart(2, '0')
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}`
-}
 
 export default defineConfig(({ command }) => {
   const base = command === 'build' ? '/temple_donation_app_private/' : '/'
@@ -30,9 +12,7 @@ export default defineConfig(({ command }) => {
   return {
     base,
     define: {
-      __APP_VERSION__: JSON.stringify(pkg.version),
-      __APP_COMMIT__: JSON.stringify(getGitCommit()),
-      __APP_BUILD_DATE__: JSON.stringify(getBuildDate())
+      __APP_VERSION__: JSON.stringify(pkg.version)
     },
     resolve: {
       alias: {
